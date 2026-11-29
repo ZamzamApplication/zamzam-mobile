@@ -8,6 +8,8 @@ export interface User {
   tahfiz_id: number | null;
   default_tahfiz_id?: number | null;
   capabilities?: string[];
+  permissions?: string[];
+  roles?: import('./permissions').RoleSummary[];
   memberships?: TahfizMembership[];
   tahfiz?: {
     id: number;
@@ -47,6 +49,7 @@ export interface TahfizMembership {
   role: 'admin' | 'sheikh' | 'auditor';
   sheikh_id: number | null;
   is_active?: boolean;
+  roles?: import('./permissions').RoleSummary[];
 }
 
 export interface TahfizInvitation {
@@ -487,6 +490,8 @@ export interface UserInfo {
   username: string;
   role: 'admin' | 'sheikh' | 'auditor';
   sheikh_id: number | null;
+  roles?: import('./permissions').RoleSummary[];
+  is_owner?: boolean;
 }
 
 export interface CircleAttendanceRate {

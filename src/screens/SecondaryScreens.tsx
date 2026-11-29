@@ -21,7 +21,7 @@ import { AdministrationScreen } from './Administration';
 import { SettingsScreen } from './Settings';
 import { FinanceScreen } from './Finance';
 import { ReportsScreen, AuditScreen } from './Reports';
-import { canManage } from '../types';
+import { canAny } from '../types';
 import { useEngine } from '../hooks';
 export type SecondaryRoute = {
   page:
@@ -79,7 +79,14 @@ export function SecondaryScreens({
     else if (
       route?.page === 'audit' ||
       route?.page === 'invitations' ||
-      (route?.page === 'people' && canManage(data.user))
+      (route?.page === 'people' &&
+        canAny(
+          data.user,
+          'staff.manage',
+          'students.manage',
+          'registration.manage',
+          'audit.view',
+        ))
     )
       navigate({ page: 'administration' });
     else onHome();

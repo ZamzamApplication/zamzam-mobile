@@ -11,7 +11,10 @@ import { useEngine } from '../hooks';
 import { errorMessage } from '../api';
 import type { OfflineEngine } from '../offline/engine';
 import type { Invitation, Settings } from '../types';
-import { canManage, statusesFor, uid } from '../types';
+import { can, statusesFor, uid } from '../types';
+import { roleNames, type TahfizRole } from '../permissions';
+import { useResource } from '../resources';
+import { RolePicker, defaultRoleIds } from './RolePicker';
 import { configuredExcelExportTemplates } from '../excel-templates';
 import type { ExcelTemplateKey } from '../excel-templates';
 import {
@@ -166,7 +169,18 @@ export function SettingsScreen({
     });
     return () => listener.remove();
   }, [section]);
-  if (!canManage(data.user))
+  const invitationsOnly =
+    section === 'invitations' &&
+    can(data.user, 'staff.manage') &&
+    !can(data.user, 'settings.manage');
+  if (invitationsOnly)
+    return (
+      <ScrollView contentContainerStyle={s.page}>
+        <Heading title="دعوات الانضمام" />
+        <Invitations engine={engine} />
+      </ScrollView>
+    );
+  if (!can(data.user, 'settings.manage'))
     return (
       <ScrollView contentContainerStyle={s.page}>
         <Heading title="الإعدادات" />
@@ -190,46 +204,48 @@ export function SettingsScreen({
   return (
     <ScrollView contentContainerStyle={s.page}>
       <Heading title="إعدادات التحفيظ" detail="اختر القسم الذي تريد تعديله." />
-      {categories.map(category => (
-        <Pressable
-          key={category.key}
-          testID={`settings-${category.key}`}
-          accessibilityRole="button"
-          accessibilityLabel={category.title}
-          onPress={() => setSection(category.key)}
-        >
-          <Card style={[s.compactCard, { gap: 12 }]}>
-            <View
-              style={{
-                width: 40,
-                height: 40,
-                borderRadius: 12,
-                backgroundColor: t.active,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Txt style={{ fontSize: 20, lineHeight: 30 }}>
-                {category.icon}
-              </Txt>
-            </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Txt bold style={{ fontSize: 15 }}>
-                {category.title}
-              </Txt>
-              <Txt muted style={{ fontSize: 12 }} numberOfLines={2}>
-                {category.description}
-              </Txt>
-              {data.settingsDrafts[category.key] && (
-                <Txt style={{ fontSize: 11, color: '#b45309' }}>
-                  مسودة محفوظة على الجهاز
+      {categories
+        .filter(c => c.key !== 'invitations' || can(data.user, 'staff.manage'))
+        .map(category => (
+          <Pressable
+            key={category.key}
+            testID={`settings-${category.key}`}
+            accessibilityRole="button"
+            accessibilityLabel={category.title}
+            onPress={() => setSection(category.key)}
+          >
+            <Card style={[s.compactCard, { gap: 12 }]}>
+              <View
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 12,
+                  backgroundColor: t.active,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Txt style={{ fontSize: 20, lineHeight: 30 }}>
+                  {category.icon}
                 </Txt>
-              )}
-            </View>
-            <Icon name="forward" size={18} color={t.muted} />
-          </Card>
-        </Pressable>
-      ))}
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Txt bold style={{ fontSize: 15 }}>
+                  {category.title}
+                </Txt>
+                <Txt muted style={{ fontSize: 12 }} numberOfLines={2}>
+                  {category.description}
+                </Txt>
+                {data.settingsDrafts[category.key] && (
+                  <Txt style={{ fontSize: 11, color: '#b45309' }}>
+                    مسودة محفوظة على الجهاز
+                  </Txt>
+                )}
+              </View>
+              <Icon name="forward" size={18} color={t.muted} />
+            </Card>
+          </Pressable>
+        ))}
     </ScrollView>
   );
 }
@@ -390,15 +406,19 @@ function SettingsForm({
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={[s.row, { gap: 7 }]}
         >
-          {categories.map(item => (
-            <Button
-              small
-              secondary={section !== item.key}
-              key={item.key}
-              title={item.title}
-              onPress={() => onSection(item.key)}
-            />
-          ))}
+          {categories
+            .filter(
+              c => c.key !== 'invitations' || can(data.user, 'staff.manage'),
+            )
+            .map(item => (
+              <Button
+                small
+                secondary={section !== item.key}
+                key={item.key}
+                title={item.title}
+                onPress={() => onSection(item.key)}
+              />
+            ))}
         </ScrollView>
         {!online && (
           <Notice message="أنت غير متصل. الإعدادات المحملة متاحة، وتُحفظ تعديلاتك كمسودة على الجهاز حتى تعود للاتصال." />
@@ -1091,7 +1111,12 @@ function SettingsForm({
 
 function Invitations({ engine }: { engine: OfflineEngine }) {
   const { data, online } = useEngine(engine);
-  const [role, setRole] = useState('sheikh');
+  const roles = useResource<TahfizRole[]>(
+    engine,
+    can(data.user, 'staff.manage') ? '/roles' : null,
+  );
+  const [picked, setPicked] = useState<number[] | null>(null);
+  const roleIds = picked ?? defaultRoleIds(roles.value, data.user);
   const [sheikh, setSheikh] = useState('');
   const [hours, setHours] = useState('48');
   const [busy, setBusy] = useState(false);
@@ -1126,26 +1151,21 @@ function Invitations({ engine }: { engine: OfflineEngine }) {
   return (
     <>
       <SectionCard title="إنشاء دعوة">
+        <RolePicker
+          roles={roles.value}
+          user={data.user}
+          value={roleIds}
+          onChange={setPicked}
+        />
         <Select
-          label="الدور"
-          value={role}
-          onChange={setRole}
+          label="الشيخ المرتبط (اختياري)"
+          value={sheikh}
+          onChange={setSheikh}
           options={[
-            { value: 'sheikh', label: 'شيخ' },
-            { value: 'admin', label: 'مدير' },
+            { value: '', label: 'دون ارتباط' },
+            ...teachers.map(v => ({ value: String(v.id), label: v.name })),
           ]}
         />
-        {role === 'sheikh' && (
-          <Select
-            label="الشيخ"
-            value={sheikh}
-            onChange={setSheikh}
-            options={[
-              { value: '', label: 'اختر الشيخ' },
-              ...teachers.map(v => ({ value: String(v.id), label: v.name })),
-            ]}
-          />
-        )}
         <Field
           label="صلاحية الدعوة بالساعات"
           keyboardType="number-pad"
@@ -1155,11 +1175,11 @@ function Invitations({ engine }: { engine: OfflineEngine }) {
         <Button
           title="إنشاء رابط الدعوة"
           busy={busy}
-          disabled={!online || (role === 'sheikh' && !sheikh) || !Number(hours)}
+          disabled={!online || !roleIds.length || !Number(hours)}
           onPress={() => {
             void perform('/invitations/', 'POST', {
-              role,
-              sheikh_id: role === 'sheikh' ? Number(sheikh) : null,
+              role_ids: roleIds,
+              sheikh_id: sheikh ? Number(sheikh) : null,
               expires_hours: Number(hours),
             });
           }}
@@ -1183,9 +1203,9 @@ function Invitations({ engine }: { engine: OfflineEngine }) {
       {(data.invitations || []).map(invitation => (
         <Card key={invitation.id}>
           <Txt bold>
-            {invitation.role === 'admin'
-              ? 'دعوة مدير'
-              : `دعوة ${invitation.sheikh_name || 'شيخ'}`}
+            {`دعوة ${roleNames(invitation)}${
+              invitation.sheikh_name ? ` · ${invitation.sheikh_name}` : ''
+            }`}
           </Txt>
           <Txt muted>
             {(

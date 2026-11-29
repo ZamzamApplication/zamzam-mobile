@@ -3,7 +3,9 @@ import { Alert, View } from 'react-native';
 import type { OfflineEngine } from '../offline/engine';
 import { useEngine } from '../hooks';
 import { useResource } from '../resources';
-import { canManage } from '../types';
+import { can, canAny } from '../types';
+import { roleNames, type TahfizRole } from '../permissions';
+import { RolePicker, defaultRoleIds } from './RolePicker';
 import type {
   UserInfo,
   SheikhInfo,
@@ -23,11 +25,6 @@ import {
   s,
 } from '../ui';
 import { FeaturePage, useAction, useDraft } from './feature-ui';
-export const roleLabels = {
-  admin: 'مدير',
-  sheikh: 'شيخ',
-  auditor: 'مراجع مالي — القسم المالي فقط',
-};
 export const confirmAction = (
   title: string,
   message: string,
@@ -58,18 +55,32 @@ export function AdministrationScreen({
   onAudit: () => void;
 }) {
   const { data, online } = useEngine(engine),
-    allowed = canManage(data.user);
-  const [tab, setTab] = useState('users'),
+    allowed = canAny(
+      data.user,
+      'staff.manage',
+      'students.manage',
+      'registration.manage',
+      'audit.view',
+    );
+  const [tab, setTab] = useState(
+      can(data.user, 'staff.manage') ? 'users' : 'categories',
+    ),
     [query, setQuery] = useState('');
-  const users = useResource<UserInfo[]>(engine, allowed ? '/users' : null),
-    sheikhs = useResource<SheikhInfo[]>(engine, allowed ? '/sheikhs' : null),
+  const staff = can(data.user, 'staff.manage'),
+    students = can(data.user, 'students.manage');
+  const users = useResource<UserInfo[]>(engine, staff ? '/users' : null),
+    roles = useResource<TahfizRole[]>(engine, staff ? '/roles' : null),
+    sheikhs = useResource<SheikhInfo[]>(
+      engine,
+      staff || students ? '/sheikhs' : null,
+    ),
     categories = useResource<StudentCategory[]>(
       engine,
-      allowed ? '/student-categories' : null,
+      students ? '/student-categories' : null,
     ),
     fields = useResource<{ fields: StudentCustomField[]; can_create: boolean }>(
       engine,
-      allowed ? '/student-custom-fields?include_inactive=true' : null,
+      students ? '/student-custom-fields?include_inactive=true' : null,
     );
   const [user, setUser] = useState<UserInfo | 'new' | null>(null),
     [field, setField] = useState<StudentCustomField | 'new' | null>(null),
@@ -78,6 +89,7 @@ export function AdministrationScreen({
   const action = useAction(),
     reload = () => {
       users.reload();
+      roles.reload();
       sheikhs.reload();
       categories.reload();
       fields.reload();
@@ -102,45 +114,57 @@ export function AdministrationScreen({
       ) : (
         <>
           <View style={s.row}>
-            <Button
-              style={{ flex: 1 }}
-              secondary
-              title="الشيوخ والطلاب"
-              testID="admin-people"
-              onPress={onPeople}
-            />
-            <Button
-              style={{ flex: 1 }}
-              secondary
-              title="دعوة مستخدم"
-              onPress={onInvitations}
-            />
+            {can(data.user, 'students.view') && (
+              <Button
+                style={{ flex: 1 }}
+                secondary
+                title="الشيوخ والطلاب"
+                testID="admin-people"
+                onPress={onPeople}
+              />
+            )}
+            {staff && (
+              <Button
+                style={{ flex: 1 }}
+                secondary
+                title="دعوة مستخدم"
+                onPress={onInvitations}
+              />
+            )}
           </View>
-          <Button
-            secondary
-            title="تسجيل الطلاب والطلبات العامة"
-            onPress={onRegistration}
-            testID="admin-student-registration"
-          />
-          <Button
-            secondary
-            title="سجل العمليات"
-            onPress={onAudit}
-            testID="admin-audit"
-          />
+          {can(data.user, 'registration.manage') && (
+            <Button
+              secondary
+              title="تسجيل الطلاب والطلبات العامة"
+              onPress={onRegistration}
+              testID="admin-student-registration"
+            />
+          )}
+          {can(data.user, 'audit.view') && (
+            <Button
+              secondary
+              title="سجل العمليات"
+              onPress={onAudit}
+              testID="admin-audit"
+            />
+          )}
           <Select
             label="القسم"
             value={tab}
             onChange={setTab}
             options={[
-              { value: 'users', label: 'المستخدمين' },
-              { value: 'categories', label: 'تصنيفات الطلاب' },
-              { value: 'fields', label: 'الحقول المخصصة' },
+              ...(staff ? [{ value: 'users', label: 'المستخدمين' }] : []),
+              ...(students
+                ? [
+                    { value: 'categories', label: 'تصنيفات الطلاب' },
+                    { value: 'fields', label: 'الحقول المخصصة' },
+                  ]
+                : []),
             ]}
             testID="admin-section"
           />
           <Field label="بحث" value={query} onChangeText={setQuery} />
-          {tab === 'users' && (
+          {tab === 'users' && staff && (
             <>
               <Button
                 title="إضافة مستخدم"
@@ -155,7 +179,7 @@ export function AdministrationScreen({
                       <Txt bold style={{ flex: 1 }}>
                         {u.username}
                       </Txt>
-                      <Txt muted>{roleLabels[u.role]}</Txt>
+                      <Txt muted>{roleNames(u)}</Txt>
                     </View>
                     {u.sheikh_id && (
                       <Txt muted>
@@ -202,7 +226,7 @@ export function AdministrationScreen({
                 ))}
             </>
           )}
-          {tab === 'categories' && (
+          {tab === 'categories' && students && (
             <>
               <Button
                 title="إضافة تصنيف"
@@ -255,7 +279,7 @@ export function AdministrationScreen({
                 ))}
             </>
           )}
-          {tab === 'fields' && (
+          {tab === 'fields' && students && (
             <>
               <Button
                 title="إضافة حقل مخصص"
@@ -292,6 +316,7 @@ export function AdministrationScreen({
                 engine={engine}
                 user={user === 'new' ? undefined : user}
                 sheikhs={sheikhs.value || []}
+                roles={roles.value}
                 onSaved={() => {
                   setUser(null);
                   reload();
@@ -359,22 +384,32 @@ function UserEditor({
   engine,
   user,
   sheikhs,
+  roles,
   onSaved,
 }: {
   engine: OfflineEngine;
   user?: UserInfo;
   sheikhs: SheikhInfo[];
+  roles: TahfizRole[] | undefined;
   onSaved: () => void;
 }) {
-  const { online } = useEngine(engine),
+  const { data, online } = useEngine(engine),
     action = useAction(),
     [password, setPassword] = useState('');
+  const initialRoleIds = user?.roles?.length
+    ? user.roles.map(role => role.id)
+    : user
+    ? roles?.filter(role => role.system_key === user.role).map(r => r.id) || []
+    : defaultRoleIds(roles, data.user);
   const draft = useDraft(engine, `admin-user:${user?.id || 'new'}`, {
     username: user?.username || '',
-    role: user?.role || 'sheikh',
+    role_ids: initialRoleIds,
     sheikh_id: user?.sheikh_id ? String(user.sheikh_id) : '',
   });
   const v = draft.value;
+  // Drafts saved before roles loaded start empty; fall back to the member's roles.
+  const roleIds = v.role_ids?.length ? v.role_ids : initialRoleIds;
+  const isSelf = user?.id === data.user.id;
   return (
     <>
       <Field
@@ -391,27 +426,24 @@ function UserEditor({
         onChangeText={setPassword}
         testID="user-password"
       />
-      <Select
-        label="الدور"
-        value={v.role}
-        onChange={role => draft.change({ role: role as UserInfo['role'] })}
-        options={Object.entries(roleLabels).map(([value, label]) => ({
-          value,
-          label,
-        }))}
+      <RolePicker
+        roles={roles}
+        user={data.user}
+        value={roleIds}
+        onChange={role_ids => draft.change({ role_ids })}
+        disabled={isSelf}
       />
-      {v.role === 'sheikh' && (
-        <Select
-          label="الشيخ المرتبط"
-          value={v.sheikh_id}
-          onChange={sheikh_id => draft.change({ sheikh_id })}
-          options={[
-            { value: '', label: 'دون ارتباط' },
-            ...sheikhs.map(sh => ({ value: String(sh.id), label: sh.name })),
-          ]}
-        />
-      )}
-      <Notice message="الدور والشيخ المرتبط يحددان وصول المستخدم. كلمة المرور الجديدة تغيّر حسابه وتسجّل خروجه من أجهزته، ولا تُحفظ في المسودات." />
+      {isSelf && <Txt muted>لا يمكنك تغيير أدوارك بنفسك.</Txt>}
+      <Select
+        label="الشيخ المرتبط (اختياري)"
+        value={v.sheikh_id}
+        onChange={sheikh_id => draft.change({ sheikh_id })}
+        options={[
+          { value: '', label: 'دون ارتباط' },
+          ...sheikhs.map(sh => ({ value: String(sh.id), label: sh.name })),
+        ]}
+      />
+      <Notice message="الأدوار تحدد صلاحيات المستخدم، والعضو المرتبط بشيخ يرى طلاب هذا الشيخ فقط ما لم يملك «عرض الطلاب». كلمة المرور الجديدة تسجّل خروجه من أجهزته، ولا تُحفظ في المسودات." />
       <Button
         title={user ? 'حفظ' : 'إضافة'}
         disabled={!online}
@@ -425,15 +457,17 @@ function UserEditor({
               (password.length < 8 || password.length > 200)
             )
               throw new Error('كلمة المرور من 8 إلى 200 حرف.');
+            if (!roleIds.length)
+              throw new Error('اختر دورًا واحدًا على الأقل.');
+            const rolesChanged =
+              [...roleIds].sort().join(',') !==
+              [...initialRoleIds].sort().join(',');
             await engine.publish(
               user ? `/users/${user.id}` : '/users',
               {
                 username: v.username.trim(),
-                role: v.role,
-                sheikh_id:
-                  v.role === 'sheikh' && v.sheikh_id
-                    ? Number(v.sheikh_id)
-                    : null,
+                ...(!user || rolesChanged ? { role_ids: roleIds } : {}),
+                sheikh_id: v.sheikh_id ? Number(v.sheikh_id) : null,
                 ...(password ? { password } : {}),
               },
               user ? 'PUT' : 'POST',

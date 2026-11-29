@@ -4,6 +4,7 @@ import Svg, { Path, Rect } from 'react-native-svg';
 import qrcode from 'qrcode-generator';
 import type { OfflineEngine } from '../offline/engine';
 import { useEngine } from '../hooks';
+import { can } from '../permissions';
 import { Button, Card, Field, Notice, Select, Sheet, Toggle, Txt } from '../ui';
 import { FeaturePage, useAction } from './feature-ui';
 import { CustomFieldEditor } from './Administration';
@@ -46,7 +47,7 @@ export function RegistrationNotification({
 }) {
   const { online, data } = useEngine(engine);
   const [count, setCount] = useState(0);
-  const allowed = ['admin', 'super_admin'].includes(data.user.role);
+  const allowed = can(data.user, 'registration.manage');
   useEffect(() => {
     let live = true;
     setCount(0);
@@ -106,7 +107,7 @@ export function RegistrationScreen({
     [studentId, setStudentId] = useState(''),
     [sheikh, setSheikh] = useState(''),
     [values, setValues] = useState<Record<string, string>>({});
-  const allowed = ['admin', 'super_admin'].includes(data.user.role);
+  const allowed = can(data.user, 'registration.manage');
   const load = useCallback(async () => {
     if (!allowed || !online || engine.client.demo) return;
     try {

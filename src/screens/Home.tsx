@@ -3,7 +3,7 @@ import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { useEngine } from '../hooks';
 import type { OfflineEngine } from '../offline/engine';
 import { homeAttention } from '../home';
-import { canManage, dateLabel, localDate } from '../types';
+import { can, canAny, dateLabel, localDate } from '../types';
 import { Button, Card, Heading, Icon, Notice, s, Txt, useTheme } from '../ui';
 
 export function HomeScreen({
@@ -46,14 +46,30 @@ export function HomeScreen({
   const metrics = [
     {
       title: 'الطلاب',
-      action: canManage(data.user) ? onAdministration : onPeople,
+      action: canAny(
+        data.user,
+        'staff.manage',
+        'students.manage',
+        'registration.manage',
+        'audit.view',
+      )
+        ? onAdministration
+        : onPeople,
       value: summary?.students,
       detail: 'طالب نشط في التحفيظ',
       color: '#06b6d4',
     },
     {
       title: 'الشيوخ',
-      action: canManage(data.user) ? onAdministration : onPeople,
+      action: canAny(
+        data.user,
+        'staff.manage',
+        'students.manage',
+        'registration.manage',
+        'audit.view',
+      )
+        ? onAdministration
+        : onPeople,
       value: summary?.sheikhs,
       detail: 'شيخ مسؤول عن المتابعة',
       color: '#10b981',
@@ -257,7 +273,7 @@ export function HomeScreen({
           onPress={onPlans}
           testID="home-plans"
         />
-        {canManage(data.user) ? (
+        {can(data.user, 'students.view') ? (
           <>
             <Button
               secondary

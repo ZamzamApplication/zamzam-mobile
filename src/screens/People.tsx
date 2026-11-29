@@ -11,7 +11,7 @@ import type {
 } from '../domain-types';
 import { useEngine } from '../hooks';
 import { useResource } from '../resources';
-import { canManage, localDate, ltr } from '../types';
+import { can, localDate, ltr } from '../types';
 import { telHref, whatsappHref } from '../phone';
 import {
   Avatar,
@@ -38,19 +38,21 @@ export function PeopleScreen({
   onProfile: (id: number) => void;
 }) {
   const { data, online } = useEngine(engine);
-  const admin = canManage(data.user);
+  // Listing every student needs students.view; changing them needs students.manage.
+  const canList = can(data.user, 'students.view');
+  const admin = can(data.user, 'students.manage');
   const students = useResource<StudentInfo[]>(
     engine,
-    admin ? '/students' : null,
+    canList ? '/students' : null,
   );
   const sheikhs = useResource<SheikhInfo[]>(engine, '/sheikhs');
   const categories = useResource<StudentCategory[]>(
     engine,
-    admin ? '/student-categories' : null,
+    canList ? '/student-categories' : null,
   );
   const fields = useResource<{ fields: StudentCustomField[] }>(
     engine,
-    admin ? '/student-custom-fields' : null,
+    canList ? '/student-custom-fields' : null,
   );
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState('students');
@@ -79,7 +81,7 @@ export function PeopleScreen({
       ),
     ).values(),
   ];
-  const rows = admin ? students.value || [] : fromRosters;
+  const rows = canList ? students.value || [] : fromRosters;
   const reload = () => {
     students.reload();
     sheikhs.reload();
@@ -712,7 +714,7 @@ export function ProfileScreen({
   onPlans: () => void;
 }) {
   const { data, online } = useEngine(engine);
-  const admin = canManage(data.user);
+  const admin = can(data.user, 'students.manage');
   const resource = useResource<StudentProfile>(
     engine,
     `/students/${id}/profile`,
@@ -730,11 +732,7 @@ export function ProfileScreen({
     await engine.publish(path, body, method);
     await engine.resource(`/students/${id}/profile`);
   };
-  const writable =
-    !!profile?.can_manage &&
-    online &&
-    !action.busy &&
-    data.user.role !== 'auditor';
+  const writable = !!profile?.can_manage && online && !action.busy;
   return (
     <FeaturePage
       engine={engine}
