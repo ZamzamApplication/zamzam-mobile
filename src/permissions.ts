@@ -100,7 +100,8 @@ export function canGrantRole(
 ) {
   if (!user) return false;
   if (user.role === 'super_admin') return true;
-  const holdsAdmin = user.roles
+  // Memberships not linked to roles yet report roles: [] and use the legacy role.
+  const holdsAdmin = user.roles?.length
     ? user.roles.some(item => item.system_key === 'admin')
     : user.role === 'admin';
   if (role.system_key === 'admin') return holdsAdmin;

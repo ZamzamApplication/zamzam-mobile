@@ -50,6 +50,15 @@ describe('permissions', () => {
     );
   });
 
+  it('treats members without role links as their legacy role', () => {
+    expect(
+      canGrantRole(
+        { role: 'admin', roles: [] },
+        { system_key: 'admin', permissions: [] },
+      ),
+    ).toBe(true);
+  });
+
   it('names roles', () => {
     expect(roleNames({ roles: [{ name: 'شيخ' }, { name: 'محاسب' }] })).toBe(
       'شيخ، محاسب',

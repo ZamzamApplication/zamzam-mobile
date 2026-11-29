@@ -41,7 +41,7 @@ export function RolePicker({
             title={role.name}
             detail={grantable ? undefined : 'يتطلب صلاحيات لا تملكها'}
             value={checked}
-            disabled={disabled || (!grantable && !checked)}
+            disabled={disabled || !grantable}
             onChange={next =>
               onChange(
                 next
