@@ -157,7 +157,8 @@ export type IconName =
   | 'finance'
   | 'more'
   | 'manage'
-  | 'edit';
+  | 'edit'
+  | 'forward';
 export function Icon({
   name,
   color,
@@ -199,6 +200,8 @@ export function Icon({
       </>
     ),
     back: <Path d="m9 5 7 7-7 7" />,
+    // Points left: "open" in a right-to-left layout.
+    forward: <Path d="m15 5-7 7 7 7" />,
     down: <Path d="m6 9 6 6 6-6" />,
     search: (
       <>
@@ -277,7 +280,14 @@ export function Button({
   style?: StyleProp<ViewStyle>;
 }) {
   const t = useTheme();
-  const color = danger ? '#be123c' : secondary ? t.cyan : '#fff';
+  const night = t.bg === dark.bg;
+  const color = danger
+    ? night
+      ? '#fda4af'
+      : '#be123c'
+    : secondary
+    ? t.cyan
+    : '#fff';
   return (
     <Pressable
       accessibilityRole="button"
@@ -289,8 +299,20 @@ export function Button({
       style={({ pressed }) => [
         s.button,
         {
-          backgroundColor: danger ? '#fff1f2' : secondary ? t.field : '#0891b2',
-          borderColor: danger ? '#fda4af' : secondary ? t.border : '#0891b2',
+          backgroundColor: danger
+            ? night
+              ? '#4c0519'
+              : '#fff1f2'
+            : secondary
+            ? t.field
+            : '#0891b2',
+          borderColor: danger
+            ? night
+              ? '#9f1239'
+              : '#fda4af'
+            : secondary
+            ? t.border
+            : '#0891b2',
         },
         small && s.smallButton,
         { opacity: disabled || busy ? 0.45 : pressed ? 0.7 : 1 },
@@ -386,23 +408,25 @@ export function Notice({
   onRetry?: () => void;
 }) {
   const t = useTheme();
+  const night = t.bg === dark.bg;
+  const errorText = night ? '#fda4af' : '#be123c';
   return (
     <View
       accessibilityLiveRegion="polite"
       style={[
         s.notice,
         {
-          backgroundColor: error ? '#fff1f2' : t.pale,
-          borderColor: error ? '#fda4af' : t.border,
+          backgroundColor: error ? (night ? '#4c0519' : '#fff1f2') : t.pale,
+          borderColor: error ? (night ? '#9f1239' : '#fda4af') : t.border,
         },
       ]}
     >
-      <Txt style={{ color: error ? '#be123c' : t.cyan, flex: 1, fontSize: 12 }}>
+      <Txt style={{ color: error ? errorText : t.cyan, flex: 1, fontSize: 12 }}>
         {message}
       </Txt>
       {onRetry && (
         <Pressable accessibilityRole="button" onPress={onRetry}>
-          <Txt bold style={{ color: error ? '#be123c' : t.cyan }}>
+          <Txt bold style={{ color: error ? errorText : t.cyan }}>
             إعادة المحاولة
           </Txt>
         </Pressable>
@@ -638,6 +662,14 @@ export const s = StyleSheet.create({
   page: { padding: 16, gap: 16, paddingBottom: 28 },
   title: { fontSize: 24, lineHeight: 36 },
   heading: { fontSize: 18, lineHeight: 30 },
+  linkChip: {
+    minHeight: 36,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   // A one-line list row: content and actions side by side.
   compactCard: {
     flexDirection: 'row-reverse',

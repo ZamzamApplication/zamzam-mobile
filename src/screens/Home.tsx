@@ -91,10 +91,7 @@ export function HomeScreen({
         <Txt bold style={{ fontSize: 12, color: t.cyan }}>
           لوحة المتابعة
         </Txt>
-        <Heading
-          title={data.settings.name}
-          detail="نظرة سريعة على التحفيظ والحلقات غير المؤكدة، مع وصول مباشر لأهم مهام اليوم."
-        />
+        <Heading title={data.settings.name} />
         <View style={[s.row, { alignItems: 'stretch', gap: 6 }]}>
           {[
             ['الحلقات المؤكدة', summary?.confirmed_sessions ?? '—'],
@@ -303,7 +300,7 @@ export function HomeScreen({
                 {session.name || data.settings.name}
               </Txt>
             </View>
-            <Icon name="back" size={16} />
+            <Icon name="forward" size={16} color={t.muted} />
           </Pressable>
         ))}
         {!attention.pending.length && (

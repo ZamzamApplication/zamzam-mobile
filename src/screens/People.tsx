@@ -11,7 +11,8 @@ import type {
 } from '../domain-types';
 import { useEngine } from '../hooks';
 import { useResource } from '../resources';
-import { canManage, localDate } from '../types';
+import { canManage, localDate, ltr } from '../types';
+import { telHref, whatsappHref } from '../phone';
 import {
   Avatar,
   Button,
@@ -23,6 +24,7 @@ import {
   Toggle,
   Txt,
   s,
+  useTheme,
 } from '../ui';
 import { FeaturePage, useAction, useDraft } from './feature-ui';
 
@@ -743,17 +745,6 @@ export function ProfileScreen({
       error={action.error || resource.error}
       fetchedAt={resource.fetchedAt}
     >
-      {admin && profile && (
-        <StudentPhoto engine={engine} id={id} reload={resource.reload} />
-      )}
-      {admin && profile && (
-        <DeleteStudent
-          engine={engine}
-          id={id}
-          name={profile.name}
-          onDeleted={onBack}
-        />
-      )}
       {profile && (
         <>
           <Card>
@@ -767,40 +758,65 @@ export function ProfileScreen({
                 }
               />
               <View style={{ flex: 1 }}>
-                <Txt bold>{profile.name}</Txt>
-                <Txt muted>
-                  {profile.sheikh?.name} · {profile.status}
+                <Txt bold style={{ fontSize: 16 }}>
+                  {profile.name}
+                </Txt>
+                <Txt muted style={{ fontSize: 12 }}>
+                  {profile.sheikh?.name || 'بلا شيخ'} · {profile.status}
                 </Txt>
               </View>
             </View>
-            <Txt>رقم الطالب: {profile.student_id || '—'}</Txt>
-            <Txt>الميلاد: {profile.birthday || '—'}</Txt>
-            <Txt>تاريخ التسجيل: {profile.registration_date || '—'}</Txt>
-            {profile.phone && (
-              <Button
-                small
-                secondary
-                title={`اتصال: ${profile.phone}`}
-                onPress={() => {
-                  void Linking.openURL(`tel:${profile.phone}`);
-                }}
-              />
-            )}
-            {profile.parent_phones.map(parent => (
-              <Txt key={parent.id}>
-                {parent.parent_type}: {parent.phone_number}
-              </Txt>
-            ))}
+            <InfoRow label="رقم الطالب" value={profile.student_id} />
+            <InfoRow label="تاريخ الميلاد" value={profile.birthday} ltrValue />
+            <InfoRow
+              label="تاريخ التسجيل"
+              value={profile.registration_date}
+              ltrValue
+            />
           </Card>
+          {(profile.phone || profile.parent_phones.length > 0) && (
+            <Card style={{ gap: 4 }}>
+              <Txt bold>أرقام التواصل</Txt>
+              {profile.phone && (
+                <PhoneRow label="الطالب" phone={profile.phone} />
+              )}
+              {profile.parent_phones.map(parent => (
+                <PhoneRow
+                  key={parent.id}
+                  label={parent.name || parent.parent_type}
+                  phone={parent.phone_number}
+                />
+              ))}
+            </Card>
+          )}
           <Card>
             <Txt bold>ملخص الحضور</Txt>
-            <Txt>
-              الحضور: {profile.attendance.present} · الغياب:{' '}
-              {profile.attendance.absent} · بعذر: {profile.attendance.excused}
-            </Txt>
-            <Txt>
-              الإجمالي: {profile.attendance.total} · التتابع:{' '}
-              {profile.attendance.streak}
+            <View style={[s.row, { gap: 6, alignItems: 'stretch' }]}>
+              <StatTile
+                label="حاضر"
+                value={profile.attendance.present}
+                color="#059669"
+              />
+              <StatTile
+                label="غياب"
+                value={profile.attendance.absent}
+                color="#be123c"
+              />
+              <StatTile
+                label="بعذر"
+                value={profile.attendance.excused}
+                color="#b45309"
+              />
+              <StatTile
+                label="النسبة"
+                value={attendanceRate(profile.attendance)}
+              />
+            </View>
+            <Txt muted style={{ fontSize: 12 }}>
+              {profile.attendance.total} حلقة مسجلة
+              {profile.attendance.streak
+                ? ` · التتابع الحالي ${profile.attendance.streak}`
+                : ''}
             </Txt>
           </Card>
           {profile.progress.enabled && (
@@ -856,33 +872,42 @@ export function ProfileScreen({
           </Card>
           <Card>
             <Txt bold>الأعذار الدورية</Txt>
-            {[
-              'الأحد',
-              'الإثنين',
-              'الثلاثاء',
-              'الأربعاء',
-              'الخميس',
-              'الجمعة',
-              'السبت',
-            ].map((title, weekday) => (
-              <Toggle
-                key={weekday}
-                title={title}
-                value={(
+            <View style={[s.row, { flexWrap: 'wrap', gap: 6 }]}>
+              {[
+                'الأحد',
+                'الإثنين',
+                'الثلاثاء',
+                'الأربعاء',
+                'الخميس',
+                'الجمعة',
+                'السبت',
+              ].map((title, weekday) => {
+                const selected = (
                   weekdays || profile.excused_weekdays.map(w => w.weekday)
-                ).includes(weekday)}
-                onChange={checked => {
-                  const old =
-                    weekdays || profile.excused_weekdays.map(w => w.weekday);
-                  setWeekdays(
-                    checked
-                      ? [...old, weekday]
-                      : old.filter(v => v !== weekday),
-                  );
-                }}
-                disabled={!profile.can_manage}
-              />
-            ))}
+                ).includes(weekday);
+                return (
+                  <Chip
+                    key={weekday}
+                    title={title}
+                    selected={selected}
+                    disabled={!profile.can_manage}
+                    onPress={() => {
+                      const old =
+                        weekdays ||
+                        profile.excused_weekdays.map(w => w.weekday);
+                      setWeekdays(
+                        selected
+                          ? old.filter(v => v !== weekday)
+                          : [...old, weekday],
+                      );
+                    }}
+                  />
+                );
+              })}
+            </View>
+            <Txt muted style={{ fontSize: 12 }}>
+              الأيام المختارة تُسجَّل للطالب «غياب بعذر» تلقائياً.
+            </Txt>
             {profile.can_manage && (
               <Button
                 title="حفظ الأعذار الدورية"
@@ -913,7 +938,7 @@ export function ProfileScreen({
             {profile.excused_periods.map(period => (
               <View key={period.id}>
                 <Txt>
-                  {period.start_date} — {period.end_date}
+                  {ltr(period.start_date)} — {ltr(period.end_date)}
                 </Txt>
                 <Txt muted>
                   {period.reason} · {period.status}
@@ -1022,8 +1047,155 @@ export function ProfileScreen({
               />
             </Card>
           )}
+          {admin && (
+            <StudentPhoto engine={engine} id={id} reload={resource.reload} />
+          )}
+          {admin && (
+            <DeleteStudent
+              engine={engine}
+              id={id}
+              name={profile.name}
+              onDeleted={onBack}
+            />
+          )}
         </>
       )}
     </FeaturePage>
+  );
+}
+
+function attendanceRate(a: StudentProfile['attendance']) {
+  const counted = a.present + a.absent + a.excused;
+  return counted ? `${Math.round((a.present / counted) * 100)}%` : '—';
+}
+
+function InfoRow({
+  label,
+  value,
+  ltrValue,
+}: {
+  label: string;
+  value?: string | null;
+  ltrValue?: boolean;
+}) {
+  return (
+    <View style={[s.row, { justifyContent: 'space-between' }]}>
+      <Txt muted style={{ fontSize: 13 }}>
+        {label}
+      </Txt>
+      <Txt style={{ fontSize: 13 }}>
+        {value ? (ltrValue ? ltr(value) : value) : '—'}
+      </Txt>
+    </View>
+  );
+}
+
+function PhoneRow({ label, phone }: { label: string; phone: string }) {
+  const t = useTheme();
+  const call = telHref(phone);
+  const whatsapp = whatsappHref(phone);
+  return (
+    <View style={[s.row, { paddingVertical: 4 }]}>
+      <View style={{ flex: 1 }}>
+        <Txt muted style={{ fontSize: 11 }}>
+          {label}
+        </Txt>
+        <Txt bold>{ltr(phone)}</Txt>
+      </View>
+      {whatsapp ? (
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={`واتساب ${label}`}
+          onPress={() => {
+            void Linking.openURL(whatsapp);
+          }}
+          style={[s.linkChip, { borderColor: '#86efac' }]}
+        >
+          <Txt style={{ fontSize: 12, color: '#15803d' }}>واتساب</Txt>
+        </Pressable>
+      ) : null}
+      {call ? (
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={`اتصال ${label}`}
+          onPress={() => {
+            void Linking.openURL(call);
+          }}
+          style={[s.linkChip, { borderColor: t.border }]}
+        >
+          <Txt style={{ fontSize: 12, color: t.cyan }}>اتصال</Txt>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+function StatTile({
+  label,
+  value,
+  color,
+}: {
+  label: string;
+  value: string | number;
+  color?: string;
+}) {
+  const t = useTheme();
+  return (
+    <View
+      style={{
+        flex: 1,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: t.border,
+        paddingVertical: 8,
+        alignItems: 'center',
+      }}
+    >
+      <Txt bold style={{ fontSize: 18, color: color || t.text }}>
+        {value}
+      </Txt>
+      <Txt muted style={{ fontSize: 11 }}>
+        {label}
+      </Txt>
+    </View>
+  );
+}
+
+function Chip({
+  title,
+  selected,
+  disabled,
+  onPress,
+}: {
+  title: string;
+  selected: boolean;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  const t = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityLabel={title}
+      accessibilityState={{ checked: selected, disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={{
+        minHeight: 38,
+        paddingHorizontal: 12,
+        borderRadius: 999,
+        borderWidth: 1,
+        borderColor: selected ? t.cyan : t.border,
+        backgroundColor: selected ? t.active : t.field,
+        justifyContent: 'center',
+      }}
+    >
+      <Txt
+        bold={selected}
+        style={{ fontSize: 13, color: selected ? t.cyan : t.muted }}
+      >
+        {selected ? `✓ ${title}` : title}
+      </Txt>
+    </Pressable>
   );
 }

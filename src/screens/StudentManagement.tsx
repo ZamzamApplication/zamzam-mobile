@@ -104,7 +104,7 @@ export function DeleteStudent({
   return (
     <>
       <Button
-        secondary
+        danger
         title="حذف الطالب"
         disabled={!online || pending}
         onPress={() => setOpen(true)}
@@ -123,6 +123,7 @@ export function DeleteStudent({
           onChange={setRemoveHistory}
         />
         <Button
+          danger
           title="تأكيد حذف الطالب"
           disabled={!online}
           busy={action.busy}
@@ -180,7 +181,7 @@ export function DeleteSheikh({
   return (
     <>
       <Button
-        secondary
+        danger
         small
         title="حذف الشيخ وتوزيع طلابه"
         onPress={() => {

@@ -310,29 +310,20 @@ export function SessionsScreen({
           accessibilityLabel={`حلقة ${dateLabel(item.date)} ${item.name || ''}`}
           onPress={() => onOpen(item.id)}
         >
-          <Card>
-            <View style={[s.row, { alignItems: 'flex-start' }]}>
+          <Card style={{ paddingVertical: 12, gap: 6 }}>
+            <View style={s.row}>
               <View style={{ flex: 1 }}>
-                <Txt bold style={{ fontSize: 16 }}>
-                  {item.name ? `${item.name} · ` : ''}
-                  {dateLabel(item.date)}
-                </Txt>
-                <Txt muted style={{ fontSize: 12, marginTop: 6 }}>
-                  {item.circle_name || data.settings.name}
+                <Txt bold style={{ fontSize: 16 }} numberOfLines={1}>
+                  {item.name || 'حلقة'}
                 </Txt>
                 <Txt muted style={{ fontSize: 12 }}>
-                  {item.student_count ??
-                    data.rosters[item.id]?.sheikh_groups.flatMap(
-                      g => g.students,
-                    ).length ??
-                    '—'}{' '}
-                  طالب
+                  {dateLabel(item.date)}
                 </Txt>
               </View>
               <Txt
                 style={[
                   s.pill,
-                  { minWidth: 82, textAlign: 'center', flexShrink: 0 },
+                  { minWidth: 90, textAlign: 'center', flexShrink: 0 },
                   {
                     backgroundColor: item.is_confirmed ? '#dcfce7' : '#fef3c7',
                     color: item.is_confirmed ? '#15803d' : '#a16207',
@@ -341,13 +332,22 @@ export function SessionsScreen({
               >
                 {item.is_confirmed ? 'مؤكدة' : 'قيد الانتظار'}
               </Txt>
+              <Icon name="forward" size={18} color={t.muted} />
             </View>
-            <View style={s.row}>
-              <Txt style={{ fontSize: 11, color: t.cyan, flex: 1 }}>
+            <Txt muted style={{ fontSize: 11 }}>
+              {item.student_count ??
+                data.rosters[item.id]?.sheikh_groups.flatMap(g => g.students)
+                  .length ??
+                '—'}{' '}
+              طالب
+              {item.circle_name && item.circle_name !== data.settings.name
+                ? ` · ${item.circle_name}`
+                : ''}{' '}
+              ·{' '}
+              <Txt style={{ fontSize: 11, color: t.cyan }}>
                 {data.rosters[item.id] ? 'متاحة دون إنترنت' : 'بانتظار التحميل'}
               </Txt>
-              <Icon name="back" size={16} />
-            </View>
+            </Txt>
           </Card>
         </Pressable>
       )}
@@ -400,19 +400,20 @@ function StudentCard({
   const t = useTheme();
   const [notes, setNotes] = useState(student.notes || '');
   const [focused, setFocused] = useState(false);
-  const [options, setOptions] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   useEffect(() => {
     if (!focused) setNotes(student.notes || '');
   }, [student.notes, focused]);
   const states = statusesFor(data.settings);
-  const color = statusColors(
-    data.settings.attendance_status_colors?.[student.status],
-    t,
-  );
   const pending = data.queue.filter(
     q => q.entity_key === attendanceKey(roster.session_id, student.id),
   );
   const issue = pending.some(p => p.issue);
+  const sheikhSelection =
+    data.settings.attendance_sheikh_selection_enabled !== false;
+  const hasNote = !!(student.notes || notes).trim();
+  // Notes stay visible once written; otherwise they open on demand.
+  const showDetails = expanded || hasNote || focused;
   const update = (patch: Partial<Student>) => {
     void engine
       .editStudent(roster.session_id, student.id, patch)
@@ -421,8 +422,9 @@ function StudentCard({
   return (
     <View
       style={{
-        padding: 12,
-        gap: 10,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        gap: 8,
         borderBottomWidth: 1,
         borderBottomColor: t.border,
       }}
@@ -443,85 +445,97 @@ function StudentCard({
           disabled={!onProfile}
           onPress={() => onProfile?.(student.id)}
         >
-          <Txt bold>{student.name}</Txt>
-        </Pressable>
-        {pending.length > 0 && (
-          <Txt style={{ fontSize: 10, color: issue ? '#be123c' : '#b45309' }}>
-            {issue ? 'يحتاج مراجعة' : 'بانتظار المزامنة'}
+          <Txt bold numberOfLines={1}>
+            {student.name}
           </Txt>
-        )}
-      </View>
-      <View>
-        <Txt style={s.label}>الحالة</Txt>
-        <View
-          style={[
-            s.row,
-            {
-              gap: 0,
-              minHeight: 46,
-              borderRadius: 12,
-              overflow: 'hidden',
-              borderWidth: 1,
-              borderColor: color.border,
-              backgroundColor: color.bg,
-              opacity: disabled ? 0.65 : 1,
-            },
-          ]}
-        >
-          <Pressable
-            testID={`status-${student.id}`}
-            accessibilityLabel={`تغيير حضور ${student.name}: ${student.status}`}
-            accessibilityRole="button"
-            disabled={disabled}
-            onPress={() =>
-              update({
-                status:
-                  states[(states.indexOf(student.status) + 1) % states.length],
-              })
-            }
-            style={{ flex: 1, padding: 9 }}
-          >
-            <Txt bold style={{ textAlign: 'center', color: color.text }}>
-              {student.status}
+          {pending.length > 0 && (
+            <Txt style={{ fontSize: 10, color: issue ? '#be123c' : '#b45309' }}>
+              {issue ? 'يحتاج مراجعة' : 'بانتظار المزامنة'}
             </Txt>
-          </Pressable>
-          <Pressable
-            testID={`status-menu-${student.id}`}
-            accessibilityLabel={`اختيار حالة ${student.name}`}
-            accessibilityRole="button"
-            disabled={disabled}
-            onPress={() => setOptions(true)}
-            style={{
-              width: 44,
-              alignItems: 'center',
-              justifyContent: 'center',
-              borderRightWidth: 1,
-              borderRightColor: color.border,
-              minHeight: 44,
-            }}
-          >
-            <Icon name="down" color={color.text} size={16} />
-          </Pressable>
-        </View>
+          )}
+        </Pressable>
+        <Pressable
+          testID={`note-toggle-${student.id}`}
+          accessibilityRole="button"
+          accessibilityLabel={
+            showDetails
+              ? `إخفاء ملاحظات ${student.name}`
+              : `ملاحظة${sheikhSelection ? ' أو تغيير الشيخ' : ''} لـ ${
+                  student.name
+                }`
+          }
+          accessibilityState={{ expanded: showDetails }}
+          disabled={hasNote}
+          onPress={() => setExpanded(v => !v)}
+          style={{
+            minHeight: 36,
+            paddingHorizontal: 10,
+            borderRadius: 10,
+            borderWidth: 1,
+            borderColor: hasNote ? t.cyan : t.border,
+            backgroundColor: hasNote ? t.pale : 'transparent',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Txt style={{ fontSize: 11, color: hasNote ? t.cyan : t.muted }}>
+            {hasNote ? 'ملاحظة ✓' : showDetails ? 'إخفاء' : '+ ملاحظة'}
+          </Txt>
+        </Pressable>
       </View>
-      <Sheet
-        visible={options}
-        title={`حالة حضور ${student.name}`}
-        onClose={() => setOptions(false)}
+      <View
+        accessibilityRole="radiogroup"
+        accessibilityLabel={`حالة حضور ${student.name}`}
+        style={{
+          flexDirection: 'row-reverse',
+          flexWrap: 'wrap',
+          gap: 6,
+          opacity: disabled ? 0.6 : 1,
+        }}
       >
-        {states.map(status => (
-          <Button
-            key={status}
-            title={`${status === student.status ? '✓ ' : ''}${status}`}
-            secondary
-            onPress={() => {
-              setOptions(false);
-              update({ status });
-            }}
-          />
-        ))}
-      </Sheet>
-      {data.settings.attendance_sheikh_selection_enabled !== false && (
+        {states.map(status => {
+          const selected = status === student.status;
+          const color = statusColors(
+            data.settings.attendance_status_colors?.[status],
+            t,
+          );
+          return (
+            <Pressable
+              key={status}
+              testID={`status-${student.id}-${status}`}
+              accessibilityRole="radio"
+              accessibilityLabel={`${student.name}: ${status}`}
+              accessibilityState={{ selected, disabled }}
+              disabled={disabled}
+              onPress={() => {
+                if (!selected) update({ status });
+              }}
+              style={({ pressed }) => ({
+                flexGrow: 1,
+                minHeight: 40,
+                minWidth: 64,
+                paddingHorizontal: 10,
+                borderRadius: 12,
+                borderWidth: selected ? 2 : 1,
+                borderColor: selected ? color.text : t.border,
+                backgroundColor: selected ? color.bg : t.field,
+                alignItems: 'center',
+                justifyContent: 'center',
+                opacity: pressed ? 0.7 : 1,
+              })}
+            >
+              <Txt
+                bold={selected}
+                numberOfLines={1}
+                style={{ fontSize: 13, color: selected ? color.text : t.muted }}
+              >
+                {status}
+              </Txt>
+            </Pressable>
+          );
+        })}
+      </View>
+      {showDetails && sheikhSelection && (
         <Select
           label="الشيخ"
           value={String(student.sheikh_id ?? '')}
@@ -536,19 +550,22 @@ function StudentCard({
           onChange={v => update({ sheikh_id: v ? Number(v) : null })}
         />
       )}
-      <Field
-        label="ملاحظات"
-        testID={`notes-${student.id}`}
-        value={notes}
-        editable={!disabled}
-        placeholder="ملاحظات..."
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        onChangeText={value => {
-          setNotes(value);
-          update({ notes: value });
-        }}
-      />
+      {showDetails && (
+        <Field
+          testID={`notes-${student.id}`}
+          accessibilityLabel={`ملاحظات ${student.name}`}
+          value={notes}
+          editable={!disabled}
+          placeholder="ملاحظات..."
+          autoFocus={expanded && !hasNote}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          onChangeText={value => {
+            setNotes(value);
+            update({ notes: value });
+          }}
+        />
+      )}
     </View>
   );
 }

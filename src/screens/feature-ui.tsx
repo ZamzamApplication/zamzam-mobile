@@ -84,11 +84,11 @@ export function FeaturePage({
         ) : undefined
       }
     >
-      <View style={s.row}>
+      <View style={[s.row, { gap: 4 }]}>
+        <IconButton name="back" label="رجوع" onPress={onBack} />
         <View style={{ flex: 1 }}>
           <Heading title={title} />
         </View>
-        <IconButton name="back" label="رجوع" onPress={onBack} />
       </View>
       {!online && (
         <Notice message="دون اتصال · تعرض البيانات المحفوظة، وتبقى مسوداتك على الجهاز حتى تنشرها عند الاتصال." />

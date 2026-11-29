@@ -198,34 +198,35 @@ export function SettingsScreen({
           accessibilityLabel={category.title}
           onPress={() => setSection(category.key)}
         >
-          <Card style={{ padding: 20, gap: 10 }}>
+          <Card style={[s.compactCard, { gap: 12 }]}>
             <View
               style={{
-                width: 44,
-                height: 44,
+                width: 40,
+                height: 40,
                 borderRadius: 12,
                 backgroundColor: t.active,
-                alignSelf: 'flex-end',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <Txt style={{ fontSize: 22, lineHeight: 34 }}>
+              <Txt style={{ fontSize: 20, lineHeight: 30 }}>
                 {category.icon}
               </Txt>
             </View>
-            <Txt bold style={{ fontSize: 17, marginTop: 6 }}>
-              {category.title}
-            </Txt>
-            <Txt muted>{category.description}</Txt>
-            <Txt bold style={{ color: t.cyan, marginTop: 8 }}>
-              فتح الإعدادات ‹
-            </Txt>
-            {data.settingsDrafts[category.key] && (
-              <Txt style={{ fontSize: 11, color: '#b45309' }}>
-                مسودة محفوظة على الجهاز
+            <View style={{ flex: 1, gap: 2 }}>
+              <Txt bold style={{ fontSize: 15 }}>
+                {category.title}
               </Txt>
-            )}
+              <Txt muted style={{ fontSize: 12 }} numberOfLines={2}>
+                {category.description}
+              </Txt>
+              {data.settingsDrafts[category.key] && (
+                <Txt style={{ fontSize: 11, color: '#b45309' }}>
+                  مسودة محفوظة على الجهاز
+                </Txt>
+              )}
+            </View>
+            <Icon name="forward" size={18} color={t.muted} />
           </Card>
         </Pressable>
       ))}

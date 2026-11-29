@@ -151,7 +151,9 @@ export function WeeklyScheduleForm({
             ))}
         </>
       )}
-      <Txt muted>تُنشأ الحلقة تلقائياً الساعة 12 منتصف الليل في كل يوم مختار.</Txt>
+      <Txt muted>
+        تُنشأ الحلقة تلقائياً الساعة 12 منتصف الليل في كل يوم مختار.
+      </Txt>
       {!online && <Notice message="إدارة الحلقات المتكررة تحتاج إلى اتصال." />}
       {error ? <Notice message={error} error /> : null}
       <Button
@@ -204,12 +206,23 @@ export function WeeklySchedules({ engine }: { engine: OfflineEngine }) {
       setBusy(false);
     }
   };
+  // Collapsed, this is a single small button rather than a whole card.
+  if (!expanded)
+    return (
+      <Button
+        small
+        secondary
+        icon="sessions"
+        title="الحلقات المتكررة"
+        onPress={() => setExpanded(true)}
+      />
+    );
   return (
     <Card>
       <Button
         secondary
-        title={`${expanded ? 'إخفاء' : 'عرض'} الحلقات المتكررة`}
-        onPress={() => setExpanded(v => !v)}
+        title="إخفاء الحلقات المتكررة"
+        onPress={() => setExpanded(false)}
       />
       {expanded && (
         <View style={{ gap: 12, marginTop: 12 }}>
@@ -289,7 +302,9 @@ export function WeeklySchedules({ engine }: { engine: OfflineEngine }) {
       )}
       <Sheet
         visible={!!editing}
-        title={editing === 'new' ? 'حلقة متكررة جديدة' : 'تعديل الحلقة المتكررة'}
+        title={
+          editing === 'new' ? 'حلقة متكررة جديدة' : 'تعديل الحلقة المتكررة'
+        }
         onClose={() => setEditing(null)}
       >
         {editing && (
