@@ -9,7 +9,7 @@ import type {
   Settings,
   User,
 } from '../types';
-import { canManage } from '../types';
+import { canManage, uid } from '../types';
 import {
   applyChanges,
   applyResults,
@@ -23,6 +23,7 @@ import {
 import type {
   Change,
   Mutation,
+  PendingStudent,
   MutationResult,
   ServerAttendance,
   WorkspaceData,
@@ -64,6 +65,7 @@ export class OfflineEngine {
   private writes: Promise<void> = Promise.resolve();
   private flight: Promise<void> | null = null;
   private scheduled?: ReturnType<typeof setTimeout>;
+  private studentFlight: Promise<void> | null = null;
   private failures = 0;
   private retryAfter = 0;
   view: EngineView;
@@ -95,6 +97,7 @@ export class OfflineEngine {
       engine.view.data = {
         ...emptyWorkspace(user),
         queue: cached.queue.map(p => ({ ...p, issue: 'scope_changed' })),
+        studentQueue: cached.studentQueue,
         quranQueue: cached.quranQueue?.map(p => ({
           ...p,
           issue: 'scope_changed',
@@ -475,6 +478,94 @@ export class OfflineEngine {
     });
     await this.loadRoster(sessionId);
   }
+  /**
+   * Saves a new student on the device and sends it when a connection is
+   * available. Resolves 'created' once the server has it, or 'queued' when it
+   * is waiting for a connection. A server rejection is thrown so the form can
+   * show it; the item is then removed and the draft stays for correction.
+   */
+  async createStudent(
+    body: PendingStudent['body'],
+  ): Promise<'created' | 'queued'> {
+    const id = uid();
+    await this.mutate(data => {
+      data.studentQueue = [
+        ...(data.studentQueue || []),
+        {
+          client_request_id: id,
+          body,
+          created_at: new Date().toISOString(),
+        },
+      ];
+    });
+    if (!this.view.online) return 'queued';
+    try {
+      await this.flushStudents();
+    } catch {
+      return 'queued';
+    }
+    const item = this.view.data.studentQueue?.find(
+      p => p.client_request_id === id,
+    );
+    if (!item) return 'created';
+    if (item.issue) {
+      await this.discardStudent(id);
+      throw new Error(item.issue);
+    }
+    return 'queued';
+  }
+  async discardStudent(id: string) {
+    await this.mutate(data => {
+      data.studentQueue = (data.studentQueue || []).filter(
+        p => p.client_request_id !== id,
+      );
+    });
+  }
+  async retryStudent(id: string) {
+    await this.mutate(data => {
+      const item = data.studentQueue?.find(p => p.client_request_id === id);
+      if (item) delete item.issue;
+    });
+    if (this.view.online) await this.flushStudents();
+  }
+  flushStudents(): Promise<void> {
+    if (!this.studentFlight)
+      this.studentFlight = this.sendStudents().finally(() => {
+        this.studentFlight = null;
+      });
+    return this.studentFlight;
+  }
+  private async sendStudents() {
+    // Re-read the queue each round so items added mid-flight are sent too.
+    for (let round = 0; round < 100; round++) {
+      if (this.closed || !this.view.online) return;
+      const item = this.view.data.studentQueue?.find(p => !p.issue);
+      if (!item) return;
+      try {
+        await this.request('/students', {
+          method: 'POST',
+          body: JSON.stringify({
+            ...item.body,
+            client_request_id: item.client_request_id,
+          }),
+        });
+        await this.discardStudent(item.client_request_id);
+      } catch (error) {
+        const rejected =
+          error instanceof ApiError &&
+          error.status >= 400 &&
+          error.status < 500 &&
+          ![401, 408, 429].includes(error.status);
+        if (!rejected) throw error;
+        await this.mutate(data => {
+          const pending = data.studentQueue?.find(
+            p => p.client_request_id === item.client_request_id,
+          );
+          if (pending) pending.issue = errorMessage(error);
+        });
+      }
+    }
+  }
   autoSync(): Promise<void> {
     if (Date.now() < this.retryAfter) return Promise.resolve();
     return this.sync();
@@ -510,6 +601,7 @@ export class OfflineEngine {
         Object.assign(data, {
           ...emptyWorkspace(me),
           queue: data.queue.map(p => ({ ...p, issue: 'scope_changed' })),
+          studentQueue: data.studentQueue,
           quranQueue: data.quranQueue?.map(p => ({
             ...p,
             issue: 'scope_changed',
@@ -517,6 +609,7 @@ export class OfflineEngine {
         });
       });
     }
+    if (canManage(me)) await this.flushStudents();
     if (!this.view.data.bootstrapped) {
       const [bootstrap, sessions] = await Promise.all([
         this.request<Bootstrap>('/sync/v1/bootstrap?history_days=90'),

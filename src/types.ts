@@ -184,3 +184,10 @@ export function financialMonth(startDay = 1, date = new Date()) {
   );
   return localDate(d).slice(0, 7);
 }
+/**
+ * Keeps an ISO date (or other left-to-right value) in order inside Arabic text;
+ * without it "2026-11-30" is shown as "30-11-2026".
+ */
+export function ltr(value: string | number | null | undefined) {
+  return `\u2066${value ?? ''}\u2069`;
+}

@@ -9,6 +9,7 @@ import {
   monthRange,
   statusesFor,
   uid,
+  ltr,
 } from '../types';
 import type {
   AttendanceGrid,
@@ -139,7 +140,7 @@ export function AdvancedAttendanceScreen({
         />
       </Card>
       <Txt muted>
-        الفترة المعروضة: {applied.start} — {applied.end}
+        الفترة المعروضة: {ltr(applied.start)} — {ltr(applied.end)}
       </Txt>
       <Button
         secondary

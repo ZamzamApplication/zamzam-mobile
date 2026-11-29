@@ -30,7 +30,17 @@ export interface Pending extends Mutation {
   issue?: string;
   server?: ServerAttendance | null;
 }
+/** A student created on this device that has not reached the server yet. */
+export interface PendingStudent {
+  /** Sent to the server so a retried create never makes a duplicate. */
+  client_request_id: string;
+  body: { name: string } & Record<string, unknown>;
+  created_at: string;
+  /** Server rejection message; the item waits for the user to fix or discard it. */
+  issue?: string;
+}
 export interface WorkspaceData {
+  studentQueue?: PendingStudent[];
   quranQueue?: QuranPending[];
   quranEntries?: Record<string, QuranRecord>;
   resources?: Record<string, { value: unknown; fetchedAt: string }>;
@@ -67,6 +77,7 @@ export function emptyWorkspace(user: User): WorkspaceData {
     dashboard: undefined,
     resources: {},
     formDrafts: {},
+    studentQueue: [],
     quranQueue: [],
     quranEntries: undefined,
     user,

@@ -3,7 +3,13 @@ import { Alert, Share, View } from 'react-native';
 import type { OfflineEngine } from '../offline/engine';
 import { useEngine } from '../hooks';
 import { useResource } from '../resources';
-import { canManage, financialMonth, monthRange, localDate } from '../types';
+import {
+  canManage,
+  financialMonth,
+  monthRange,
+  localDate,
+  ltr,
+} from '../types';
 import type {
   ExpenseCategory,
   ExpensePage,
@@ -239,7 +245,7 @@ export function FinanceScreen({
     >
       {!admin && <Notice message="وصول المراجع للعرض فقط." />}
       <Txt bold>
-        الفترة المعروضة: {period} — {periodEnd}
+        الفترة المعروضة: {ltr(period)} — {ltr(periodEnd)}
       </Txt>
       {overview.value && (
         <Card>

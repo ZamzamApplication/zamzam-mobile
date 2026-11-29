@@ -276,6 +276,8 @@ function SyncPanel({
   const pending = data.queue.filter(p => !p.issue);
   const quranIssues = (data.quranQueue || []).filter(p => p.issue);
   const quranPending = (data.quranQueue || []).filter(p => !p.issue);
+  const studentIssues = (data.studentQueue || []).filter(p => p.issue);
+  const studentPending = (data.studentQueue || []).filter(p => !p.issue);
   const reasons: Record<string, string> = {
     revision_conflict: 'عُدّل السجل على جهاز آخر.',
     session_locked: 'أُكّدت الحلقة على جهاز آخر وأصبح الحضور مقفلاً.',
@@ -300,8 +302,9 @@ function SyncPanel({
         }
       />
       <Txt>
-        {pending.length + quranPending.length} تغيير بانتظار المزامنة ·{' '}
-        {issues.length + quranIssues.length} يحتاج مراجعة
+        {pending.length + quranPending.length + studentPending.length} تغيير
+        بانتظار المزامنة ·{' '}
+        {issues.length + quranIssues.length + studentIssues.length} يحتاج مراجعة
       </Txt>
       {issues.length > 0 && (
         <Notice message="المزامنة العادية لا تستبدل التعديلات المتعارضة. راجع كل طالب أدناه، ثم اختر إعادة إرسال أحدث تعديلاتك أو استخدام بيانات الخادم. بعد حلها ستتاح إمكانية تأكيد الحلقة." />
@@ -401,6 +404,20 @@ function SyncPanel({
           </Card>
         );
       })}
+      {studentPending.length > 0 && (
+        <Txt muted>
+          {studentPending.length} طالب جديد محفوظ على الجهاز بانتظار الإرسال.
+        </Txt>
+      )}
+      {studentIssues.map(item => (
+        <Card key={item.client_request_id}>
+          <Txt bold>لم يُضف الطالب {item.body.name}</Txt>
+          <Txt muted>{item.issue}</Txt>
+          <Txt muted style={{ fontSize: 12 }}>
+            افتح «الشيوخ والطلاب» لتعديله أو إزالته.
+          </Txt>
+        </Card>
+      ))}
       {quranIssues.map(q => (
         <Card key={q.mutation_id}>
           <Txt bold>تعارض في متابعة القرآن</Txt>
@@ -588,7 +605,7 @@ function Workspace({
   const logout = () =>
     Alert.alert(
       'تسجيل الخروج',
-      data.queue.length || data.quranQueue?.length
+      data.queue.length || data.quranQueue?.length || data.studentQueue?.length
         ? 'توجد تغييرات غير متزامنة. ستبقى محفوظة بأمان لهذا الحساب حتى تسجل دخوله مرة أخرى.'
         : 'هل تريد تسجيل الخروج من هذا الجهاز؟',
       [
@@ -602,7 +619,11 @@ function Workspace({
         },
       ],
     );
-  const allPending = [...data.queue, ...(data.quranQueue || [])];
+  const allPending = [
+    ...data.queue,
+    ...(data.quranQueue || []),
+    ...(data.studentQueue || []),
+  ];
   const issues = allPending.filter(p => p.issue).length;
   const open = (id: number) => setSessionId(id);
   const activePage =
@@ -743,21 +764,6 @@ function Workspace({
         />
         <IconButton name="logout" label="تسجيل الخروج" onPress={logout} />
       </View>
-      <View
-        style={{
-          backgroundColor: t.pale,
-          borderBottomWidth: 1,
-          borderColor: t.border,
-          padding: 5,
-        }}
-      >
-        <Txt style={{ textAlign: 'center', fontSize: 11, color: t.cyan }}>
-          تعمل الآن داخل:{' '}
-          <Txt bold style={{ fontSize: 11, color: t.cyan }}>
-            {data.settings.name}
-          </Txt>
-        </Txt>
-      </View>
       {engine.client.demo && (
         <View style={{ backgroundColor: '#fffbeb', padding: 4 }}>
           <Txt style={{ fontSize: 10, color: '#a16207', textAlign: 'center' }}>
@@ -800,7 +806,12 @@ function Workspace({
             ? `${issues} تعديل يحتاج مراجعة`
             : allPending.length
             ? `${allPending.length} تغيير بانتظار المزامنة`
-            : 'البيانات محفوظة على الجهاز'}
+            : data.lastSync
+            ? `متزامن · آخر مزامنة ${new Date(data.lastSync).toLocaleTimeString(
+                'ar-EG',
+                { hour: 'numeric', minute: '2-digit' },
+              )}`
+            : 'متصل · لم تتم المزامنة بعد'}
         </Txt>
         <Txt style={{ fontSize: 11, color: t.cyan }}>المزامنة</Txt>
       </Pressable>

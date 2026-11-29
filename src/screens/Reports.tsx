@@ -3,7 +3,7 @@ import { Share, View } from 'react-native';
 import type { OfflineEngine } from '../offline/engine';
 import { useEngine } from '../hooks';
 import { useResource } from '../resources';
-import { canManage, financialMonth, monthRange } from '../types';
+import { canManage, financialMonth, monthRange, ltr } from '../types';
 import type {
   AuditLogPage,
   CircleAttendanceRate,
@@ -166,7 +166,7 @@ export function ReportsScreen({
         />
       </Card>
       <Txt bold>
-        الفترة المعروضة: {applied.from} — {applied.to}
+        الفترة المعروضة: {ltr(applied.from)} — {ltr(applied.to)}
       </Txt>
       <Txt muted>
         الحضور من الحلقات المؤكدة فقط. يعرض تقرير القرآن التسميع المسجل، بما فيه

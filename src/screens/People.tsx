@@ -1,5 +1,5 @@
 import { StudentPhoto, DeleteStudent, DeleteSheikh } from './StudentManagement';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Linking, Pressable, View } from 'react-native';
 import type { OfflineEngine } from '../offline/engine';
 import type {
@@ -17,6 +17,7 @@ import {
   Button,
   Card,
   Field,
+  IconButton,
   Notice,
   Select,
   Toggle,
@@ -82,6 +83,24 @@ export function PeopleScreen({
     sheikhs.reload();
     categories.reload();
     fields.reload();
+  };
+  const pendingStudents = admin ? data.studentQueue || [] : [];
+  // Refresh the list when queued students reach the server.
+  const pendingCount = useRef(pendingStudents.length);
+  useEffect(() => {
+    if (pendingStudents.length < pendingCount.current && online)
+      students.reload();
+    pendingCount.current = pendingStudents.length;
+  }, [pendingStudents.length, online, students]);
+  const sheikhName = (id: unknown) =>
+    (sheikhs.value || []).find(sh => sh.id === id)?.name || 'بلا شيخ';
+  const editPending = async (id: string) => {
+    const item = pendingStudents.find(p => p.client_request_id === id);
+    if (!item) return;
+    // Move it back into the new-student form so it can be corrected.
+    await engine.formDraft('student:new', item.body);
+    await engine.discardStudent(id);
+    setEditStudent('new');
   };
   if (editStudent)
     return (
@@ -173,6 +192,62 @@ export function PeopleScreen({
               onPress={() => setEditStudent('new')}
             />
           )}
+          {pendingStudents.map(item => (
+            <Card key={item.client_request_id}>
+              <Txt bold>{item.body.name}</Txt>
+              <Txt muted style={{ fontSize: 11 }}>
+                {sheikhName(item.body.sheikh_id)} ·{' '}
+                {item.issue
+                  ? 'لم يقبله الخادم'
+                  : online
+                  ? 'جارٍ الإرسال…'
+                  : 'محفوظ على الجهاز · يُضاف عند الاتصال'}
+              </Txt>
+              {item.issue && <Notice error message={item.issue} />}
+              {item.issue && (
+                <View style={s.row}>
+                  <Button
+                    small
+                    secondary
+                    title="تعديل وإعادة الحفظ"
+                    onPress={() => {
+                      void editPending(item.client_request_id);
+                    }}
+                  />
+                  <Button
+                    small
+                    secondary
+                    title="إعادة المحاولة"
+                    disabled={!online}
+                    onPress={() => {
+                      void engine.retryStudent(item.client_request_id);
+                    }}
+                  />
+                </View>
+              )}
+              <Button
+                small
+                danger
+                title="إزالة"
+                onPress={() =>
+                  Alert.alert(
+                    'إزالة الطالب',
+                    `لن يُضاف ${item.body.name} إلى التحفيظ.`,
+                    [
+                      { text: 'رجوع', style: 'cancel' },
+                      {
+                        text: 'إزالة',
+                        style: 'destructive',
+                        onPress: () => {
+                          void engine.discardStudent(item.client_request_id);
+                        },
+                      },
+                    ],
+                  )
+                }
+              />
+            </Card>
+          ))}
           {rows
             .filter(
               v =>
@@ -182,12 +257,12 @@ export function PeopleScreen({
                 }`.includes(query.trim()),
             )
             .map(student => (
-              <Card key={student.id}>
+              <Card key={student.id} style={s.compactCard}>
                 <Pressable
                   accessibilityRole="button"
                   testID={`student-profile-${student.id}`}
                   onPress={() => onProfile(student.id)}
-                  style={s.row}
+                  style={[s.row, { flex: 1 }]}
                 >
                   <Avatar
                     name={student.name}
@@ -205,10 +280,9 @@ export function PeopleScreen({
                   </View>
                 </Pressable>
                 {admin && (
-                  <Button
-                    small
-                    secondary
-                    title={`تعديل ${student.name}`}
+                  <IconButton
+                    name="edit"
+                    label={`تعديل ${student.name}`}
                     onPress={() => setEditStudent(student)}
                   />
                 )}
@@ -252,7 +326,8 @@ export function PeopleScreen({
       )}
       {!online && (
         <Txt muted>
-          إضافة البيانات وتعديلها متاحان كمسودات؛ النشر يتطلب اتصالاً.
+          يمكن إضافة الطلاب دون اتصال وتُرسل تلقائياً لاحقاً. تعديل البيانات
+          الأخرى يُحفظ كمسودة وينشر عند الاتصال.
         </Txt>
       )}
     </FeaturePage>
@@ -309,20 +384,29 @@ function StudentEditor({
             localDate(new Date(`${date}T12:00:00`)) !== date)
         )
           throw new Error('أدخل تاريخاً صالحاً بصيغة YYYY-MM-DD.');
-      await engine.publish(
-        student ? `/students/${student.id}` : '/students',
-        {
-          ...v,
-          name: v.name.trim(),
-          birthday: v.birthday || null,
-          registration_date: v.registration_date || null,
-        },
-        student ? 'PUT' : 'POST',
-      );
+      const body = {
+        ...v,
+        name: v.name.trim(),
+        birthday: v.birthday || null,
+        registration_date: v.registration_date || null,
+        parent_phones: v.parent_phones.filter(p => p.phone_number.trim()),
+      };
+      if (student) {
+        await engine.publish(`/students/${student.id}`, body, 'PUT');
+        await draft.clear();
+        return;
+      }
+      const result = await engine.createStudent(body);
       await draft.clear();
+      if (result === 'queued')
+        Alert.alert(
+          'حُفظ الطالب على الجهاز',
+          `سيُضاف ${body.name} إلى التحفيظ تلقائياً عند عودة الاتصال.`,
+        );
     });
     if (ok) onSaved();
   };
+  const blocked = !!student && !online;
   return (
     <FeaturePage
       engine={engine}
@@ -513,10 +597,20 @@ function StudentEditor({
           }
         />
       )}
-      <Notice message="تُحفظ التعديلات كمسودة على الجهاز. اضغط نشر لحفظها في التحفيظ." />
+      <Notice
+        message={
+          student
+            ? online
+              ? 'تُحفظ التعديلات كمسودة على الجهاز. اضغط نشر لحفظها في التحفيظ.'
+              : 'تعديل بيانات طالب موجود يحتاج إلى اتصال. تبقى تعديلاتك مسودة على الجهاز حتى تتصل.'
+            : online
+            ? 'يُضاف الطالب إلى التحفيظ فور الحفظ.'
+            : 'دون اتصال · يُحفظ الطالب على الجهاز ويُضاف تلقائياً عند عودة الاتصال.'
+        }
+      />
       <Button
-        title="نشر بيانات الطالب"
-        disabled={!online || !v.name.trim()}
+        title={student ? 'نشر بيانات الطالب' : 'حفظ الطالب'}
+        disabled={blocked}
         busy={action.busy}
         onPress={() => {
           void publish();

@@ -156,7 +156,8 @@ export type IconName =
   | 'home'
   | 'finance'
   | 'more'
-  | 'manage';
+  | 'manage'
+  | 'edit';
 export function Icon({
   name,
   color,
@@ -219,6 +220,7 @@ export function Icon({
       <Path d="M20 7v5h-5M4 17v-5h5M5 7a8 8 0 0 1 13-2l2 3M4 16l2 3a8 8 0 0 0 13-2" />
     ),
     check: <Path d="m5 12 4 4L19 6" />,
+    edit: <Path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />,
     close: <Path d="m6 6 12 12M6 18 18 6" />,
     plus: <Path d="M12 5v14M5 12h14" />,
     wifi: (
@@ -636,6 +638,13 @@ export const s = StyleSheet.create({
   page: { padding: 16, gap: 16, paddingBottom: 28 },
   title: { fontSize: 24, lineHeight: 36 },
   heading: { fontSize: 18, lineHeight: 30 },
+  // A one-line list row: content and actions side by side.
+  compactCard: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+  },
   card: {
     borderRadius: 16,
     borderWidth: 1,
