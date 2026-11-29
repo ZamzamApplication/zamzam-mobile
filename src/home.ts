@@ -1,5 +1,5 @@
 import type { WorkspaceData } from './offline/state';
-import { canManage, localDate } from './types';
+import { can, localDate } from './types';
 
 export function homeAttention(data: WorkspaceData, today = localDate()) {
   const sessions = new Map(
@@ -20,7 +20,8 @@ export function homeAttention(data: WorkspaceData, today = localDate()) {
       item => !item.issue,
     ).length,
     drafts:
-      (canManage(data.user) ? Object.keys(data.settingsDrafts).length : 0) +
-      Object.keys(data.formDrafts || {}).length,
+      (can(data.user, 'settings.manage')
+        ? Object.keys(data.settingsDrafts).length
+        : 0) + Object.keys(data.formDrafts || {}).length,
   };
 }

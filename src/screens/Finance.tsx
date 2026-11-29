@@ -3,13 +3,7 @@ import { Alert, Share, View } from 'react-native';
 import type { OfflineEngine } from '../offline/engine';
 import { useEngine } from '../hooks';
 import { useResource } from '../resources';
-import {
-  canManage,
-  financialMonth,
-  monthRange,
-  localDate,
-  ltr,
-} from '../types';
+import { can, financialMonth, monthRange, localDate, ltr } from '../types';
 import type {
   ExpenseCategory,
   ExpensePage,
@@ -46,8 +40,6 @@ interface FinanceSettings {
   expense_categories: ExpenseCategory[];
   sheikhs: { id: number; name: string }[];
 }
-const financeAccess = (role: string) =>
-  ['admin', 'super_admin', 'auditor'].includes(role);
 const confirm = (
   title: string,
   message: string,
@@ -76,8 +68,9 @@ export function FinanceScreen({
   onBack: () => void;
 }) {
   const { data, online } = useEngine(engine),
-    allowed = financeAccess(data.user.role),
-    admin = canManage(data.user);
+    allowed = can(data.user, 'finance.view'),
+    // "admin" here means allowed to change finance records.
+    admin = can(data.user, 'finance.manage');
   const settings = useResource<FinanceSettings>(
     engine,
     allowed ? '/finance/settings' : null,

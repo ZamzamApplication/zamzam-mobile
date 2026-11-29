@@ -18,6 +18,7 @@ import {
   s,
 } from '../ui';
 import { useAction } from './feature-ui';
+import { roleNames } from '../permissions';
 export function SetupFields({
   value,
   change,
@@ -310,7 +311,7 @@ export function InvitationFlow({
         <Card>
           <Txt bold>{preview.tahfiz_name}</Txt>
           <Txt>
-            {preview.role === 'admin' ? 'مدير' : 'شيخ'}
+            {roleNames(preview)}
             {preview.sheikh_name ? ` · ${preview.sheikh_name}` : ''}
           </Txt>
           <Txt muted>حالة الدعوة: {preview.status}</Txt>

@@ -9,7 +9,7 @@ import type {
   Settings,
   User,
 } from '../types';
-import { canManage, uid } from '../types';
+import { can, uid } from '../types';
 import {
   applyChanges,
   applyResults,
@@ -166,7 +166,7 @@ export class OfflineEngine {
         !roster?.quran_progress_enabled ||
         roster.is_confirmed ||
         !!roster.archived_at ||
-        data.user.role === 'auditor'
+        !can(data.user, 'halaqat.record')
       )
         throw new Error('متابعة القرآن غير متاحة أو الحلقة مؤكدة.');
       if (
@@ -609,7 +609,7 @@ export class OfflineEngine {
         });
       });
     }
-    if (canManage(me)) await this.flushStudents();
+    if (can(me, 'students.manage')) await this.flushStudents();
     if (!this.view.data.bootstrapped) {
       const [bootstrap, sessions] = await Promise.all([
         this.request<Bootstrap>('/sync/v1/bootstrap?history_days=90'),
@@ -754,7 +754,7 @@ export class OfflineEngine {
         }
       }
     }
-    const settings = canManage(me)
+    const settings = can(me, 'settings.manage')
       ? await this.request<Settings>('/tahfiz/settings')
       : me.tahfiz;
     await this.mutate(data => {

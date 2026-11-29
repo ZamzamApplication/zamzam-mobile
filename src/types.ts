@@ -7,6 +7,7 @@ export interface Membership {
   role: Role;
   sheikh_id: number | null;
   is_active?: boolean;
+  roles?: import('./permissions').RoleSummary[];
 }
 export interface Settings {
   id: number;
@@ -42,7 +43,8 @@ export interface Settings {
 }
 export interface Invitation {
   id: number;
-  role: 'admin' | 'sheikh';
+  role: 'admin' | 'sheikh' | 'auditor';
+  roles?: import('./permissions').RoleSummary[];
   status: string;
   sheikh_name?: string;
   expires_at: string;
@@ -57,6 +59,8 @@ export interface User {
   sheikh_id: number | null;
   attendance_all_students_access?: boolean;
   capabilities?: string[];
+  permissions?: string[];
+  roles?: import('./permissions').RoleSummary[];
   memberships?: Membership[];
   tahfiz?: Settings | null;
 }
@@ -132,8 +136,7 @@ export interface Gateway {
   resolveMedia?(path: string): string;
   logout(): Promise<void>;
 }
-export const canManage = (user: User) =>
-  user.role === 'admin' || user.role === 'super_admin';
+export { can, canAny } from './permissions';
 export const statusesFor = (settings?: Settings | null) => {
   const values = [
     ...new Set(

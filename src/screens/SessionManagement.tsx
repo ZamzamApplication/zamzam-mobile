@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import type { OfflineEngine } from '../offline/engine';
 import { useEngine } from '../hooks';
 import { useResource } from '../resources';
-import { canManage, dateLabel, localDate } from '../types';
+import { can, dateLabel, localDate } from '../types';
 import type { Session, Roster } from '../types';
 import type { StudentInfo } from '../domain-types';
 import { rangeError } from '../reports';
@@ -19,7 +19,7 @@ export function SessionManagementScreen({
   onOpen: (id: number) => void;
 }) {
   const { data, online } = useEngine(engine),
-    allowed = canManage(data.user),
+    allowed = can(data.user, 'halaqat.manage'),
     action = useAction();
   const sessions = useResource<Session[]>(
       engine,

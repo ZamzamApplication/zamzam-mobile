@@ -7,6 +7,44 @@ import type {
 } from './domain-types';
 import type { Roster, Session, Settings } from './types';
 import { ApiError } from './api';
+import { ALL_PERMISSIONS, type TahfizRole } from './permissions';
+
+const DEMO_ROLES: TahfizRole[] = [
+  {
+    id: 1,
+    name: 'مدير',
+    system_key: 'admin',
+    permissions: ALL_PERMISSIONS,
+    locked: true,
+    deletable: false,
+  },
+  {
+    id: 2,
+    name: 'شيخ',
+    system_key: 'sheikh',
+    permissions: [
+      'competitions.score',
+      'competitions.view',
+      'halaqat.record',
+      'halaqat.view',
+      'reports.view',
+    ],
+    locked: false,
+    deletable: false,
+  },
+  {
+    id: 3,
+    name: 'مدقق مالي',
+    system_key: 'auditor',
+    permissions: ['finance.view'],
+    locked: false,
+    deletable: false,
+  },
+];
+const demoRolesFor = (ids: number[] | undefined) =>
+  DEMO_ROLES.filter(role => ids?.includes(role.id)).map(
+    ({ id, name, system_key }) => ({ id, name, system_key }),
+  );
 export interface DemoManagementData {
   users?: UserInfo[];
   categories?: StudentCategory[];
@@ -35,8 +73,19 @@ export function demoManagement(
 ) {
   const result = (value: unknown) => ({ handled: true, value });
   w.users ||= [
-    { id: 999, username: 'demo-admin', role: 'admin', sheikh_id: null },
+    {
+      id: 999,
+      username: 'demo-admin',
+      role: 'admin',
+      sheikh_id: null,
+      roles: demoRolesFor([1]),
+    },
   ];
+  if (route === '/roles') return result(DEMO_ROLES);
+  if (body?.role_ids) {
+    body = { ...body, roles: demoRolesFor(body.role_ids) };
+    delete body.role_ids;
+  }
   w.categories ||= [];
   w.customFields ||= [];
   w.savedFilters ||= [];

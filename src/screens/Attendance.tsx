@@ -13,7 +13,7 @@ import { attendanceKey, visibleRoster } from '../offline/state';
 import { useEngine } from '../hooks';
 import { errorMessage } from '../api';
 import {
-  canManage,
+  can,
   dateLabel,
   financialMonth,
   localDate,
@@ -132,7 +132,7 @@ export function SessionsScreen({
           <Heading
             title="الحلقات"
             action={
-              canManage(data.user) ? (
+              can(data.user, 'halaqat.manage') ? (
                 <Button
                   small
                   title="إضافة حلقة"
@@ -148,7 +148,9 @@ export function SessionsScreen({
               ) : undefined
             }
           />
-          {canManage(data.user) && <WeeklySchedules engine={engine} />}
+          {can(data.user, 'halaqat.manage') && (
+            <WeeklySchedules engine={engine} />
+          )}
           <View style={[s.row, { flexWrap: 'wrap' }]}>
             <Button
               small
@@ -165,7 +167,7 @@ export function SessionsScreen({
               onPress={onReports}
               testID="sessions-reports"
             />
-            {canManage(data.user) && onManage && (
+            {can(data.user, 'halaqat.manage') && onManage && (
               <Button
                 small
                 secondary
@@ -624,7 +626,8 @@ export function AttendanceScreen({
   const students = roster.sheikh_groups.flatMap(g => g.students);
   const pending = data.queue.filter(q => q.values.session_id === id);
   const blocked = pending.filter(q => q.issue).length;
-  const disabled = roster.is_confirmed || data.user.role === 'auditor' || busy;
+  const disabled =
+    roster.is_confirmed || !can(data.user, 'halaqat.record') || busy;
   const visibleGroups = roster.sheikh_groups
     .map(g => ({
       ...g,
@@ -711,7 +714,7 @@ export function AttendanceScreen({
           disabled={(!online && !blocked) || busy}
           style={{ flex: 1 }}
         />
-        {canManage(data.user) && (
+        {can(data.user, 'halaqat.manage') && (
           <Button
             secondary
             title={roster.is_confirmed ? 'إعادة فتح الحلقة' : 'تأكيد الحلقة'}
@@ -988,7 +991,7 @@ export function RecordsScreen({
           onPress={onFilters}
           testID="records-filters"
         />
-        {canManage(data.user) && (
+        {can(data.user, 'students.manage') && (
           <Button
             small
             secondary

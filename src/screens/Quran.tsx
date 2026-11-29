@@ -9,7 +9,7 @@ import type {
   StudentGoal,
   StudentQuranPlan,
 } from '../domain-types';
-import { canManage, dateLabel, localDate } from '../types';
+import { can, dateLabel, localDate } from '../types';
 import { quranKey } from '../offline/quran';
 import { categoryName, validateProgress } from '../progress';
 import { formatQuranRange, QUALITY_OPTIONS, SURAHS } from '../quran';
@@ -114,7 +114,7 @@ export function QuranScreen({
       {session &&
         !session.quran_progress_enabled &&
         data.settings.progress_tracking_enabled &&
-        canManage(data.user) &&
+        can(data.user, 'halaqat.manage') &&
         !session.is_confirmed && (
           <Button
             title="تفعيل متابعة القرآن لهذه الحلقة"
@@ -227,7 +227,7 @@ export function QuranScreen({
                           !data.settings.progress_tracking_enabled ||
                           !session?.quran_progress_enabled ||
                           session.is_confirmed ||
-                          data.user.role === 'auditor' ||
+                          !can(data.user, 'halaqat.record') ||
                           !data.quranEntries ||
                           student.quran_progress_enabled !== true
                         }
@@ -490,7 +490,7 @@ export function StudentProgressScreen({
       target_date: localDate(),
     },
   );
-  const writable = data.user.role !== 'auditor';
+  const writable = can(data.user, 'halaqat.record');
   return (
     <FeaturePage
       engine={engine}
@@ -673,7 +673,7 @@ function StudentPlanEditor({
   onBack: () => void;
 }) {
   const { data, online } = useEngine(engine);
-  const admin = canManage(data.user);
+  const admin = can(data.user, 'students.manage');
   const action = useAction();
   const draft = useDraft(engine, `student-plan:${studentId}`, {
     plans: initial.plans,

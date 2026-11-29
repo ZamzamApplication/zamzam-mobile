@@ -3,7 +3,7 @@ import type { OfflineEngine } from '../offline/engine';
 import { useEngine } from '../hooks';
 import { useResource } from '../resources';
 import {
-  canManage,
+  can,
   dateLabel,
   financialMonth,
   monthRange,
@@ -469,7 +469,7 @@ export function WarningDeliveryScreen({
   onBack: () => void;
 }) {
   const { data, online } = useEngine(engine),
-    allowed = canManage(data.user),
+    allowed = can(data.user, 'students.manage'),
     [teacher, setTeacher] = useState(''),
     [selected, setSelected] = useState<number[]>([]),
     [errors, setErrors] = useState<Record<number, string>>({}),

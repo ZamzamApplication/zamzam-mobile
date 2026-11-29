@@ -3,7 +3,7 @@ import { Share, View } from 'react-native';
 import type { OfflineEngine } from '../offline/engine';
 import { useEngine } from '../hooks';
 import { useResource } from '../resources';
-import { canManage, financialMonth, monthRange, ltr } from '../types';
+import { can, financialMonth, monthRange, ltr } from '../types';
 import type {
   AuditLogPage,
   CircleAttendanceRate,
@@ -103,9 +103,9 @@ export function ReportsScreen({
   );
   const sheikhs = useResource<SheikhInfo[]>(
     engine,
-    canManage(data.user) ? '/sheikhs' : null,
+    can(data.user, 'students.view') ? '/sheikhs' : null,
   );
-  const options = canManage(data.user)
+  const options = can(data.user, 'students.view')
     ? sheikhs.value || []
     : [
         ...new Map(
@@ -354,7 +354,7 @@ export function AuditScreen({
   onBack: () => void;
 }) {
   const { data } = useEngine(engine);
-  const allowed = canManage(data.user);
+  const allowed = can(data.user, 'audit.view');
   const [filters, setFilters] = useState<AuditFilters>(EMPTY_AUDIT);
   const [applied, setApplied] = useState(filters);
   const [page, setPage] = useState(1);

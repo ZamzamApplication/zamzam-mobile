@@ -22,7 +22,7 @@ import { publicAppLink } from './src/app-links';
 import type { PublicAppLink } from './src/app-links';
 import { PublicStudentRegistration } from './src/screens/PublicStudentRegistration';
 import type { Gateway, User } from './src/types';
-import { canManage } from './src/types';
+import { can, canAny, roleNames } from './src/permissions';
 import { useEngine } from './src/hooks';
 import { OfflineEngine } from './src/offline/engine';
 import { readWorkspace } from './src/offline/database';
@@ -462,6 +462,10 @@ function SyncPanel({
   );
 }
 
+/** Members who can see finance but not the halaqat land on finance. */
+const financeOnly = (user: Parameters<typeof can>[0]) =>
+  can(user, 'finance.view') && !can(user, 'halaqat.view');
+
 function Workspace({
   engine,
   onTenant,
@@ -485,7 +489,7 @@ function Workspace({
     | 'administration'
     | 'settings'
     | 'secondary'
-  >(data.user.role === 'auditor' ? 'finance' : 'home');
+  >(financeOnly(data.user) ? 'finance' : 'home');
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [secondaryRoute, setSecondaryRoute] = useState<SecondaryRoute>(null);
   const [picker, setPicker] = useState(false);
@@ -544,7 +548,13 @@ function Workspace({
           ['people', 'audit', 'invitations', 'registration'].includes(
             route.page,
           ) &&
-          canManage(data.user)
+          canAny(
+            data.user,
+            'staff.manage',
+            'students.manage',
+            'registration.manage',
+            'audit.view',
+          )
         )
           setPage('administration');
         else setPage('home');
@@ -649,7 +659,13 @@ function Workspace({
           'invitations',
           'registration',
         ].includes(secondaryRoute.page) &&
-        canManage(data.user)
+        canAny(
+          data.user,
+          'staff.manage',
+          'students.manage',
+          'registration.manage',
+          'audit.view',
+        )
       ? 'administration'
       : page === 'secondary'
       ? 'home'
@@ -672,9 +688,17 @@ function Workspace({
     );
   };
   const nav: { key: typeof page; label: string; icon: IconName }[] = [
-    { key: 'home', label: 'الرئيسية', icon: 'home' },
-    { key: 'sessions', label: 'الحلقات', icon: 'sessions' },
-    ...(['admin', 'super_admin', 'auditor'].includes(data.user.role)
+    ...(can(data.user, 'halaqat.view')
+      ? [
+          { key: 'home' as const, label: 'الرئيسية', icon: 'home' as const },
+          {
+            key: 'sessions' as const,
+            label: 'الحلقات',
+            icon: 'sessions' as const,
+          },
+        ]
+      : []),
+    ...(can(data.user, 'finance.view')
       ? [
           {
             key: 'finance' as const,
@@ -683,13 +707,23 @@ function Workspace({
           },
         ]
       : []),
-    ...(canManage(data.user)
+    ...(canAny(
+      data.user,
+      'staff.manage',
+      'students.manage',
+      'registration.manage',
+      'audit.view',
+    )
       ? [
           {
             key: 'administration' as const,
             label: 'الإدارة',
             icon: 'manage' as const,
           },
+        ]
+      : []),
+    ...(can(data.user, 'settings.manage')
+      ? [
           {
             key: 'settings' as const,
             label: 'الإعدادات',
@@ -855,12 +889,10 @@ function Workspace({
             onReview={() => setSyncOpen(true)}
           />
         ) : page === 'finance' ||
-          (page === 'home' && data.user.role === 'auditor') ? (
+          (page === 'home' && financeOnly(data.user)) ? (
           <FinanceScreen
             engine={engine}
-            onBack={() =>
-              setPage(data.user.role === 'auditor' ? 'finance' : 'home')
-            }
+            onBack={() => setPage(financeOnly(data.user) ? 'finance' : 'home')}
           />
         ) : page === 'home' ? (
           <HomeScreen
@@ -938,50 +970,46 @@ function Workspace({
           },
         ]}
       >
-        {nav
-          .filter(
-            item => data.user.role !== 'auditor' || item.key === 'finance',
-          )
-          .map(item => (
-            <Pressable
-              key={item.key}
-              testID={`tab-${item.key}`}
-              accessibilityRole="tab"
-              accessibilityState={{
-                selected: item.key === activePage,
-              }}
-              onPress={() => {
-                setSessionId(null);
-                setSecondaryRoute(null);
-                setPage(item.key);
-              }}
+        {nav.map(item => (
+          <Pressable
+            key={item.key}
+            testID={`tab-${item.key}`}
+            accessibilityRole="tab"
+            accessibilityState={{
+              selected: item.key === activePage,
+            }}
+            onPress={() => {
+              setSessionId(null);
+              setSecondaryRoute(null);
+              setPage(item.key);
+            }}
+            style={{
+              flex: 1,
+              minHeight: 55,
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 2,
+              borderRadius: 12,
+              backgroundColor: activePage === item.key ? t.active : t.card,
+            }}
+          >
+            <Icon
+              name={item.icon}
+              color={item.key === activePage ? t.cyan : t.muted}
+              size={22}
+            />
+            <Txt
+              bold
               style={{
-                flex: 1,
-                minHeight: 55,
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 2,
-                borderRadius: 12,
-                backgroundColor: activePage === item.key ? t.active : t.card,
+                textAlign: 'center',
+                fontSize: 11,
+                color: item.key === activePage ? t.cyan : t.muted,
               }}
             >
-              <Icon
-                name={item.icon}
-                color={item.key === activePage ? t.cyan : t.muted}
-                size={22}
-              />
-              <Txt
-                bold
-                style={{
-                  textAlign: 'center',
-                  fontSize: 11,
-                  color: item.key === activePage ? t.cyan : t.muted,
-                }}
-              >
-                {item.label}
-              </Txt>
-            </Pressable>
-          ))}
+              {item.label}
+            </Txt>
+          </Pressable>
+        ))}
       </View>
       <Sheet
         visible={picker}
@@ -1041,11 +1069,7 @@ function Workspace({
                   : m.tahfiz_name}
               </Txt>
               <Txt muted style={{ fontSize: 11 }}>
-                {m.role === 'admin'
-                  ? 'مدير'
-                  : m.role === 'auditor'
-                  ? 'مراجع'
-                  : 'شيخ'}
+                {roleNames(m)}
                 {m.tahfiz_status !== 'active' ? ' · غير نشط' : ''}
               </Txt>
             </View>
