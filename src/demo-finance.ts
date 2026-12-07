@@ -45,7 +45,6 @@ export function demoFinance(
                     id: s.id,
                     student_id: s.id,
                     student_name: s.name,
-                    student_code: null,
                     sheikh_id: g.sheikh.id,
                     sheikh_name: g.sheikh.name,
                     period_start: current.start,

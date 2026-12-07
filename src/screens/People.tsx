@@ -256,7 +256,7 @@ export function PeopleScreen({
             .filter(
               v =>
                 (!filter || v.sheikh?.id === Number(filter)) &&
-                `${v.name} ${v.student_id || ''} ${v.phone || ''} ${
+                `${v.name} ${v.phone || ''} ${
                   v.sheikh?.name || ''
                 }`.includes(query.trim()),
             )
@@ -360,7 +360,6 @@ function StudentEditor({
   const draft = useDraft(engine, `student:${student?.id || 'new'}`, {
     name: student?.name || '',
     phone: student?.phone || '',
-    student_id: student?.student_id || '',
     birthday: student?.birthday || '',
     registration_date: student?.registration_date || localDate(),
     status: student?.status || 'مقيد',
@@ -423,11 +422,6 @@ function StudentEditor({
         value={v.name}
         onChangeText={name => draft.change({ name })}
         testID="student-name"
-      />
-      <Field
-        label="رقم الطالب"
-        value={v.student_id}
-        onChangeText={student_id => draft.change({ student_id })}
       />
       <Field
         label="الهاتف"
@@ -764,7 +758,7 @@ export function ProfileScreen({
                 </Txt>
               </View>
             </View>
-            <InfoRow label="رقم الطالب" value={profile.student_id} />
+            <InfoRow label="معرف الطالب" value={String(profile.id)} ltrValue />
             <InfoRow label="تاريخ الميلاد" value={profile.birthday} ltrValue />
             <InfoRow
               label="تاريخ التسجيل"

@@ -104,7 +104,6 @@ export function RegistrationScreen({
   const [name, setName] = useState(''),
     [phone, setPhone] = useState(''),
     [birthday, setBirthday] = useState(''),
-    [studentId, setStudentId] = useState(''),
     [sheikh, setSheikh] = useState(''),
     [values, setValues] = useState<Record<string, string>>({});
   const allowed = can(data.user, 'registration.manage');
@@ -147,7 +146,6 @@ export function RegistrationScreen({
     setName(r.name);
     setPhone(r.phone || '');
     setBirthday(r.birthday || '');
-    setStudentId('');
     setSheikh('');
     setValues(
       Object.fromEntries(
@@ -441,12 +439,6 @@ export function RegistrationScreen({
               value={birthday}
               onChangeText={setBirthday}
             />
-            <Field
-              label="الرقم التعريفي"
-              maxLength={50}
-              value={studentId}
-              onChangeText={setStudentId}
-            />
             <Select
               label="الشيخ"
               value={sheikh}
@@ -503,7 +495,6 @@ export function RegistrationScreen({
                           name,
                           phone: phone || null,
                           birthday: birthday || null,
-                          student_id: studentId || null,
                           sheikh_id: sheikh ? Number(sheikh) : null,
                           custom_field_values: Object.fromEntries(
                             Object.entries(values).filter(([key]) =>
