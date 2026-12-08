@@ -170,6 +170,7 @@ export interface Session {
 }
 
 export interface StudentAttendance {
+  student_status?: string;
   id: number;
   name: string;
   phone?: string;
